@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Log System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    .tab-btn.active {
+      color: #0f766e;
+      border-bottom-color: #0f766e;
+      background-color: #f0fdfa;
+    }
+    .cat-pill.active {
+      background-color: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+    .rating-btn.active {
+      background-color: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.875rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .toast-enter {
+      animation: slideUp 0.2s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="notebook-pen" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-semibold text-slate-900 truncate leading-tight">Personal Log System</h1>
+          <p class="text-xs text-slate-500 truncate">Locked Timestamp • Offline-first • Google Sheets Sync</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="headerSyncBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="syncLabel" class="hidden sm:inline">Local Only</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-5xl mx-auto px-2 sm:px-6 flex overflow-x-auto no-scrollbar border-t border-slate-100">
+      <button type="button" data-tab="log" class="tab-btn active flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-600 border-b-2 border-transparent whitespace-nowrap transition hover:text-slate-900">
+        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        <span>Log Entry</span>
+      </button>
+      <button type="button" data-tab="history" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-600 border-b-2 border-transparent whitespace-nowrap transition hover:text-slate-900">
+        <i data-lucide="list" class="w-4 h-4"></i>
+        <span>History</span>
+        <span id="navCountBadge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-semibold">0</span>
+      </button>
+      <button type="button" data-tab="insights" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-600 border-b-2 border-transparent whitespace-nowrap transition hover:text-slate-900">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        <span>Insights</span>
+      </button>
+      <button type="button" data-tab="sync" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-600 border-b-2 border-transparent whitespace-nowrap transition hover:text-slate-900">
+        <i data-lucide="cloud" class="w-4 h-4"></i>
+        <span>Sheets Sync</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- TAB 1: LOG ENTRY -->
+    <section id="tab-log" class="tab-panel space-y-6">
+      <div class="card p-4 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h2 id="formHeading" class="text-base font-semibold text-slate-900">New Log Entry</h2>
+          <button id="cancelEditBtn" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg border border-slate-200">
+            Cancel Edit
+          </button>
+        </div>
+
+        <form id="logForm" class="space-y-4">
+          <input type="hidden" id="editId" value="" />
+
+          <!-- Locked Timestamp + Duration -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="entryDate" class="flex items-center gap-1 text-xs font-medium text-slate-600 mb-1">
+                <i data-lucide="lock" class="w-3 h-3 text-teal-700"></i>
+                <span>Date (Locked)</span>
+              </label>
+              <input type="date" id="entryDate" readonly tabindex="-1" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 bg-slate-100 text-slate-600 cursor-not-allowed select-none" />
+            </div>
+            <div>
+              <label for="entryTime" class="flex items-center gap-1 text-xs font-medium text-slate-600 mb-1">
+                <i data-lucide="lock" class="w-3 h-3 text-teal-700"></i>
+                <span>Time (Locked)</span>
+              </label>
+              <input type="time" id="entryTime" readonly tabindex="-1" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 bg-slate-100 text-slate-600 cursor-not-allowed select-none" />
+            </div>
+            <div>
+              <label for="entryDuration" class="block text-xs font-medium text-slate-600 mb-1">Duration (minutes)</label>
+              <input type="number" id="entryDuration" min="0" max="1440" placeholder="e.g. 45" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600" />
+            </div>
+          </div>
+
+          <!-- Category Pills + Custom -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">Category</label>
+            <div id="categoryPills" class="flex flex-wrap gap-1.5 mb-2"></div>
+            <input type="text" id="entryCategoryCustom" placeholder="Or type a custom category..." class="w-full sm:w-72 px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600" />
+          </div>
+
+          <!-- Title -->
+          <div>
+            <label for="entryTitle" class="block text-xs font-medium text-slate-600 mb-1">Title / Summary *</label>
+            <input type="text" id="entryTitle" required maxlength="120" placeholder="What happened or what did you complete?" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600" />
+          </div>
+
+          <!-- Notes -->
+          <div>
+            <label for="entryNotes" class="block text-xs font-medium text-slate-600 mb-1">Details / Reflection</label>
+            <textarea id="entryNotes" rows="3" placeholder="Key takeaways, numbers, context, or next step..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 resize-y"></textarea>
+          </div>
+
+          <!-- Mood, Energy, Tags -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <span class="block text-xs font-medium text-slate-600 mb-1.5">Mood (1–5)</span>
+              <div id="moodGroup" class="flex gap-1.5">
+                <button type="button" data-val="1" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">1</button>
+                <button type="button" data-val="2" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">2</button>
+                <button type="button" data-val="3" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">3</button>
+                <button type="button" data-val="4" class="rating-btn active flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">4</button>
+                <button type="button" data-val="5" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">5</button>
+              </div>
+            </div>
+            <div>
+              <span class="block text-xs font-medium text-slate-600 mb-1.5">Energy (1–5)</span>
+              <div id="energyGroup" class="flex gap-1.5">
+                <button type="button" data-val="1" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">1</button>
+                <button type="button" data-val="2" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">2</button>
+                <button type="button" data-val="3" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">3</button>
+                <button type="button" data-val="4" class="rating-btn active flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">4</button>
+                <button type="button" data-val="5" class="rating-btn flex-1 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">5</button>
+              </div>
+            </div>
+            <div>
+              <label for="entryTags" class="block text-xs font-medium text-slate-600 mb-1.5">Tags (comma-separated)</label>
+              <input type="text" id="entryTags" placeholder="e.g. shift, routine" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <span id="timestampLockNote" class="inline-flex items-center gap-1 text-xs text-slate-500"><i data-lucide="lock" class="w-3 h-3 text-teal-700"></i> Timestamp auto-locks at save time and cannot be edited later.</span>
+            <div class="flex gap-2">
+              <button type="button" id="resetFormBtn" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition">
+                Clear
+              </button>
+              <button type="submit" id="submitEntryBtn" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-teal-700 hover:bg-teal-800 text-white transition shadow-sm">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span id="submitBtnText">Save Entry</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Recent Entries Preview -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-800">Recent Entries</h3>
+          <button type="button" id="viewAllBtn" class="text-xs font-medium text-teal-700 hover:text-teal-800">View all →</button>
+        </div>
+        <div id="recentList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HISTORY -->
+    <section id="tab-history" class="tab-panel hidden space-y-4">
+      <div class="card p-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <div class="sm:col-span-2 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="filterSearch" placeholder="Search title, notes, or tags..." class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600" />
+          </div>
+          <select id="filterCategory" class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <option value="">All Categories</option>
+          </select>
+          <select id="filterSync" class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <option value="">All Sync Status</option>
+            <option value="Pending">Pending Sync</option>
+            <option value="Synced">Synced</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span id="historyCountText">Showing 0 entries</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="exportCsvBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+            </button>
+            <button type="button" id="printHistoryBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium no-print">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="historyList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 3: INSIGHTS -->
+    <section id="tab-insights" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="card p-4">
+          <p class="text-xs font-medium text-slate-500">Total Entries</p>
+          <p id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs font-medium text-slate-500">Total Hours</p>
+          <p id="kpiHours" class="text-2xl font-bold text-slate-900 mt-1">0.0h</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs font-medium text-slate-500">Avg Mood</p>
+          <p id="kpiMood" class="text-2xl font-bold text-teal-700 mt-1">—</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs font-medium text-slate-500">Avg Energy</p>
+          <p id="kpiEnergy" class="text-2xl font-bold text-slate-900 mt-1">—</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-4 sm:p-5 lg:col-span-2">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Last 7 Days — Entries & Average Mood</h3>
+          <div class="relative h-64">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-4 sm:p-5">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Entries by Category</h3>
+          <div class="relative h-64">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SHEETS SYNC -->
+    <section id="tab-sync" class="tab-panel hidden space-y-5">
+      <div class="card p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">Google Sheets Sync Settings</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Connect your Google Apps Script Web App URL to sync entries two-way with your Master Sheet.</p>
+          </div>
+          <span id="syncStatusPill" class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+            Not Connected
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label for="scriptUrlInput" class="block text-xs font-medium text-slate-600 mb-1">Apps Script Web App URL</label>
+            <input type="url" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600" />
+          </div>
+          <div>
+            <label for="syncTokenInput" class="block text-xs font-medium text-slate-600 mb-1">Optional Secret Token</label>
+            <input type="password" id="syncTokenInput" placeholder="Match token in Code.gs" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="saveSyncConfigBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-800 hover:bg-slate-900 text-white transition">
+            <i data-lucide="check" class="w-4 h-4"></i> Save Connection
+          </button>
+          <button type="button" id="pushSyncBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-teal-700 hover:bg-teal-800 text-white transition">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i> Push Pending (<span id="pendingCount">0</span>)
+          </button>
+          <button type="button" id="pullSyncBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+            <i data-lucide="download-cloud" class="w-4 h-4"></i> Pull from Sheet
+          </button>
+        </div>
+
+        <div id="lastSyncInfo" class="text-xs text-slate-500 pt-1">Last sync: Never</div>
+      </div>
+
+      <!-- Ready-to-paste Apps Script Backend -->
+      <div class="card p-4 sm:p-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Google Apps Script Backend (<code>Code.gs</code>)</h3>
+            <p class="text-xs text-slate-500">In your Master Sheet: <strong>Extensions → Apps Script</strong>, paste this code, deploy as a <strong>Web App</strong> (Execute as: Me, Access: Anyone).</p>
+          </div>
+          <button type="button" id="copyScriptBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Code.gs
+          </button>
+        </div>
+        <pre id="appsScriptCode" class="bg-slate-900 text-slate-100 text-[11px] leading-relaxed p-4 rounded-xl overflow-x-auto max-h-72">const SHEET_NAME = 'Logs';
+const HEADERS = [
+  'ID', 'Date', 'Time', 'Category', 'Mood', 'Energy',
+  'Title', 'Notes', 'Tags', 'Duration_Min', 'Updated_At', 'Sync_Status'
+];
+const SECRET_TOKEN = ''; // Optional: set a passphrase and match it in the app
+
+function getOrCreateSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAME);
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    sh.setFrozenRows(1);
+  } else if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  }
+  return sh;
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  if (SECRET_TOKEN && (!e.parameter || e.parameter.token !== SECRET_TOKEN)) {
+    return jsonOut_({ ok: false, error: 'Unauthorized' });
+  }
+  const sh = getOrCreateSheet_();
+  const values = sh.getDataRange().getValues();
+  if (values.length <= 1) return jsonOut_({ ok: true, rows: [] });
+  const rows = values.slice(1).filter(r => r[0]).map(r => ({
+    id: String(r[0]),
+    date: r[1] instanceof Date ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[1] || ''),
+    time: r[2] instanceof Date ? Utilities.formatDate(r[2], Session.getScriptTimeZone(), 'HH:mm') : String(r[2] || ''),
+    category: String(r[3] || ''),
+    mood: Number(r[4]) || 0,
+    energy: Number(r[5]) || 0,
+    title: String(r[6] || ''),
+    notes: String(r[7] || ''),
+    tags: String(r[8] || ''),
+    duration: Number(r[9]) || 0,
+    updatedAt: String(r[10] || ''),
+    syncStatus: 'Synced'
+  }));
+  return jsonOut_({ ok: true, rows });
+}
+
+function doPost(e) {
+  try {
+    const payload = JSON.parse(e.postData.contents || '{}');
+    if (SECRET_TOKEN && payload.token !== SECRET_TOKEN) {
+      return jsonOut_({ ok: false, error: 'Unauthorized' });
+    }
+    const sh = getOrCreateSheet_();
+    const action = payload.action || 'upsert';
+    const data = sh.getDataRange().getValues();
+    const indexById = {};
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0]) indexById[String(data[i][0])] = i + 1;
+    }
+
+    if (action === 'delete' && payload.id && indexById[payload.id]) {
+      sh.deleteRow(indexById[payload.id]);
+      return jsonOut_({ ok: true, deleted: payload.id });
+    }
+
+    const entries = Array.isArray(payload.entries) ? payload.entries : [];
+    const syncedIds = [];
+    entries.forEach(item => {
+      const row = [
+        item.id, item.date, item.time, item.category,
+        Number(item.mood) || 0, Number(item.energy) || 0,
+        item.title || '', item.notes || '', item.tags || '',
+        Number(item.duration) || 0, item.updatedAt || new Date().toISOString(), 'Synced'
+      ];
+      if (indexById[item.id]) {
+        // Lock original Date (col B) and Time (col C) on updates
+        const existingRow = data[indexById[item.id] - 1];
+        row[1] = existingRow[1];
+        row[2] = existingRow[2];
+        sh.getRange(indexById[item.id], 1, 1, HEADERS.length).setValues([row]);
+      } else {
+        sh.appendRow(row);
+      }
+      syncedIds.push(item.id);
+    });
+    return jsonOut_({ ok: true, syncedIds });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: err.message });
+  }
+}</pre>
+      </div>
+
+      <!-- Backup & Restore -->
+      <div class="card p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Local Backup &amp; Manual Import</h3>
+          <p class="text-xs text-slate-500">Export JSON for backup or restore entries on another device.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="exportJsonBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700">Export JSON</button>
+          <label class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer">
+            Import JSON
+            <input type="file" id="importJsonInput" accept="application/json" class="hidden" />
+          </label>
+          <button type="button" id="clearAllBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700">Clear Local Data</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 id="modalTitle" class="text-base font-semibold text-slate-900">Confirm Action</h3>
+      <p id="modalMessage" class="text-sm text-slate-600">Are you sure?</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="modalCancelBtn" class="px-3.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Cancel</button>
+        <button type="button" id="modalConfirmBtn" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'kejosa_personal_logs_v1';
+      const CONFIG_KEY = 'kejosa_personal_log_sync_v1';
+      const DEFAULT_CATEGORIES = ['Work / Shift', 'Workout', 'Meals', 'Study', 'Habits', 'Projects', 'Personal', 'Other'];
+
+      let state = {
+        entries: [],
+        config: { scriptUrl: '', token: '', lastSync: '' },
+        selectedCategory: 'Work / Shift',
+        selectedMood: 4,
+        selectedEnergy: 4,
+        activeTab: 'log'
+      };
+
+      let trendChartInstance = null;
+      let categoryChartInstance = null;
+      let modalCallback = null;
+
+      function safeReadStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeWriteStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // Storage blocked or full
+        }
+      }
+
+      function todayISO() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function nowTimeHM() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function uid() {
+        return 'log-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function showToast(msg, type) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'success'
+            ? 'bg-teal-700 text-white'
+            : 'bg-slate-800 text-white';
+        el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg ${colors}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => { el.remove(); }, 3200);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalMessage').textContent = message;
+        modalCallback = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        modalCallback = null;
+      }
+
+      function seedSamplesIfEmpty() {
+        const saved = safeReadStorage(STORAGE_KEY, null);
+        if (Array.isArray(saved)) {
+          state.entries = saved;
+        } else {
+          const d = todayISO();
+          state.entries = [
+            {
+              id: 'log-sample-001',
+              date: d,
+              time: '06:30',
+              category: 'Work / Shift',
+              mood: 4,
+              energy: 4,
+              title: 'Morning site walk & briefing',
+              notes: 'Completed toolbox talk and perimeter check before noon.',
+              tags: 'shift,routine',
+              duration: 90,
+              updatedAt: new Date().toISOString(),
+              syncStatus: 'Synced'
+            },
+            {
+              id: 'log-sample-002',
+              date: d,
+              time: '19:15',
+              category: 'Workout',
+              mood: 5,
+              energy: 4,
+              title: 'Strength training session',
+              notes: 'Upper body compound lifts and core work.',
+              tags: 'fitness,sample',
+              duration: 60,
+              updatedAt: new Date().toISOString(),
+              syncStatus: 'Synced'
+            },
+            {
+              id: 'log-sample-003',
+              date: d,
+              time: '20:10',
+              category: 'Study',
+              mood: 4,
+              energy: 3,
+              title: 'Evening reading & practice',
+              notes: 'Reviewed notes and practiced short speaking drills.',
+              tags: 'learning,sample',
+              duration: 45,
+              updatedAt: new Date().toISOString(),
+              syncStatus: 'Synced'
+            }
+          ];
+          safeWriteStorage(STORAGE_KEY, state.entries);
+        }
+        const cfg = safeReadStorage(CONFIG_KEY, null);
+        if (cfg && typeof cfg === 'object') {
+          state.config = { ...state.config, ...cfg };
+        }
+      }
+
+      function saveEntries() {
+        safeWriteStorage(STORAGE_KEY, state.entries);
+      }
+
+      function saveConfig() {
+        safeWriteStorage(CONFIG_KEY, state.config);
+      }
+
+      function renderCategoryPills() {
+        const container = document.getElementById('categoryPills');
+        container.innerHTML = DEFAULT_CATEGORIES.map(cat => {
+          const active = state.selectedCategory === cat ? 'active' : '';
+          return `<button type="button" data-cat="${escapeHtml(cat)}" class="cat-pill ${active} px-2.5 py-1 text-xs font-medium rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">${escapeHtml(cat)}</button>`;
+        }).join('');
+        container.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedCategory = btn.dataset.cat;
+            document.getElementById('entryCategoryCustom').value = '';
+            renderCategoryPills();
+          });
+        });
+
+        const filterSelect = document.getElementById('filterCategory');
+        const currentVal = filterSelect.value;
+        const cats = new Set(DEFAULT_CATEGORIES);
+        state.entries.forEach(e => { if (e.category) cats.add(e.category); });
+        filterSelect.innerHTML = `<option value="">All Categories</option>` +
+          Array.from(cats).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        filterSelect.value = currentVal;
+      }
+
+      function bindRatingGroup(groupId, stateKey) {
+        const group = document.getElementById(groupId);
+        const btns = group.querySelectorAll('button');
+        btns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            state[stateKey] = Number(btn.dataset.val);
+            btns.forEach(b => b.classList.toggle('active', Number(b.dataset.val) === state[stateKey]));
+          });
+        });
+      }
+
+      function syncRatingButtons(groupId, val) {
+        document.getElementById(groupId).querySelectorAll('button').forEach(b => {
+          b.classList.toggle('active', Number(b.dataset.val) === Number(val));
+        });
+      }
+
+      let clockTimer = null;
+      function updateLiveClockFields() {
+        if (document.getElementById('editId').value) return;
+        document.getElementById('entryDate').value = todayISO();
+        document.getElementById('entryTime').value = nowTimeHM();
+      }
+      function startLiveClock() {
+        if (clockTimer) clearInterval(clockTimer);
+        updateLiveClockFields();
+        clockTimer = setInterval(updateLiveClockFields, 10000);
+      }
+
+      function resetForm() {
+        document.getElementById('editId').value = '';
+        document.getElementById('formHeading').textContent = 'New Log Entry';
+        document.getElementById('submitBtnText').textContent = 'Save Entry';
+        document.getElementById('cancelEditBtn').classList.add('hidden');
+        document.getElementById('timestampLockNote').innerHTML = '<i data-lucide="lock" class="w-3 h-3 text-teal-700"></i> Timestamp auto-locks at save time and cannot be edited later.';
+        updateLiveClockFields();
+        document.getElementById('entryDuration').value = '';
+        document.getElementById('entryCategoryCustom').value = '';
+        document.getElementById('entryTitle').value = '';
+        document.getElementById('entryNotes').value = '';
+        document.getElementById('entryTags').value = '';
+        state.selectedCategory = 'Work / Shift';
+        state.selectedMood = 4;
+        state.selectedEnergy = 4;
+        renderCategoryPills();
+        syncRatingButtons('moodGroup', 4);
+        syncRatingButtons('energyGroup', 4);
+      }
+
+      function loadEntryIntoForm(id) {
+        const item = state.entries.find(e => e.id === id);
+        if (!item) return;
+        document.getElementById('editId').value = item.id;
+        document.getElementById('formHeading').textContent = 'Edit Log Entry';
+        document.getElementById('submitBtnText').textContent = 'Update Entry';
+        document.getElementById('cancelEditBtn').classList.remove('hidden');
+        document.getElementById('entryDate').value = item.date || todayISO();
+        document.getElementById('entryTime').value = item.time || nowTimeHM();
+        document.getElementById('timestampLockNote').innerHTML = `<i data-lucide="lock" class="w-3 h-3 text-teal-700"></i> Original timestamp locked (${escapeHtml(item.date)} ${escapeHtml(item.time)}).`;
+        document.getElementById('entryDuration').value = item.duration || '';
+        document.getElementById('entryTitle').value = item.title || '';
+        document.getElementById('entryNotes').value = item.notes || '';
+        document.getElementById('entryTags').value = item.tags || '';
+        if (DEFAULT_CATEGORIES.includes(item.category)) {
+          state.selectedCategory = item.category;
+          document.getElementById('entryCategoryCustom').value = '';
+        } else {
+          state.selectedCategory = '';
+          document.getElementById('entryCategoryCustom').value = item.category || '';
+        }
+        state.selectedMood = Number(item.mood) || 3;
+        state.selectedEnergy = Number(item.energy) || 3;
+        renderCategoryPills();
+        syncRatingButtons('moodGroup', state.selectedMood);
+        syncRatingButtons('energyGroup', state.selectedEnergy);
+        switchTab('log');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function entryCardHtml(item) {
+        const statusBadge = item.syncStatus === 'Synced'
+          ? `<span class="px-2 py-0.5 text-[10px] font-medium rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Synced</span>`
+          : `<span class="px-2 py-0.5 text-[10px] font-medium rounded-full bg-amber-50 text-amber-700 border border-amber-200">Pending</span>`;
+
+        const tagsHtml = (item.tags || '')
+          .split(',')
+          .map(t => t.trim())
+          .filter(Boolean)
+          .map(t => `<span class="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 text-slate-600">#${escapeHtml(t)}</span>`)
+          .join(' ');
+
+        const durText = Number(item.duration) > 0 ? `<span class="text-slate-500">• ${Number(item.duration)} min</span>` : '';
+
+        return `
+          <div class="card p-3.5 sm:p-4 flex flex-col gap-2">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(item.category || 'Other')}</span>
+                  <span class="inline-flex items-center gap-1 text-[11px] text-slate-500" title="Locked timestamp"><i data-lucide="lock" class="w-2.5 h-2.5 text-slate-400"></i>${escapeHtml(item.date)} ${escapeHtml(item.time)}</span>
+                  ${durText}
+                  ${statusBadge}
+                </div>
+                <h4 class="text-sm font-semibold text-slate-900 break-words">${escapeHtml(item.title)}</h4>
+              </div>
+              <div class="flex items-center gap-1 shrink-0 no-print">
+                <button type="button" data-action="edit" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-teal-700 hover:bg-teal-50 transition" title="Edit">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Delete">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            ${item.notes ? `<p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(item.notes)}</p>` : ''}
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+              <div class="flex items-center gap-3">
+                <span>Mood: <strong class="text-slate-700">${item.mood || '—'}/5</strong></span>
+                <span>Energy: <strong class="text-slate-700">${item.energy || '—'}/5</strong></span>
+              </div>
+              <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function attachCardListeners(container) {
+        container.querySelectorAll('button[data-action]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            if (btn.dataset.action === 'edit') {
+              loadEntryIntoForm(id);
+            } else if (btn.dataset.action === 'delete') {
+              openConfirm('Delete Log Entry', 'Remove this entry from your local log?', () => {
+                state.entries = state.entries.filter(e => e.id !== id);
+                saveEntries();
+                renderAll();
+                showToast('Entry deleted', 'info');
+              });
+            }
+          });
+        });
+      }
+
+      function sortEntriesDesc(list) {
+        return [...list].sort((a, b) => {
+          const ka = `${a.date || ''} ${a.time || ''}`;
+          const kb = `${b.date || ''} ${b.time || ''}`;
+          return kb.localeCompare(ka);
+        });
+      }
+
+      function renderRecentAndHistory() {
+        const sorted = sortEntriesDesc(state.entries);
+        document.getElementById('navCountBadge').textContent = sorted.length;
+
+        const recentContainer = document.getElementById('recentList');
+        if (sorted.length === 0) {
+          recentContainer.innerHTML = `<div class="card p-6 text-center text-sm text-slate-500">No entries yet. Add your first log above.</div>`;
+        } else {
+          recentContainer.innerHTML = sorted.slice(0, 5).map(entryCardHtml).join('');
+          attachCardListeners(recentContainer);
+        }
+
+        const q = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
+        const cat = document.getElementById('filterCategory').value;
+        const sync = document.getElementById('filterSync').value;
+
+        const filtered = sorted.filter(e => {
+          if (cat && e.category !== cat) return false;
+          if (sync && e.syncStatus !== sync) return false;
+          if (q) {
+            const hay = `${e.title} ${e.notes} ${e.tags} ${e.category}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        document.getElementById('historyCountText').textContent = `Showing ${filtered.length} of ${sorted.length} entries`;
+        const histContainer = document.getElementById('historyList');
+        if (filtered.length === 0) {
+          histContainer.innerHTML = `<div class="card p-6 text-center text-sm text-slate-500">No matching entries found.</div>`;
+        } else {
+          histContainer.innerHTML = filtered.map(entryCardHtml).join('');
+          attachCardListeners(histContainer);
+        }
+      }
+
+      function renderSyncUI() {
+        const pending = state.entries.filter(e => e.syncStatus !== 'Synced').length;
+        document.getElementById('pendingCount').textContent = pending;
+        document.getElementById('scriptUrlInput').value = state.config.scriptUrl || '';
+        document.getElementById('syncTokenInput').value = state.config.token || '';
+        document.getElementById('lastSyncInfo').textContent = `Last sync: ${state.config.lastSync ? new Date(state.config.lastSync).toLocaleString() : 'Never'}`;
+
+        const hasUrl = Boolean((state.config.scriptUrl || '').trim());
+        const dot = document.getElementById('syncDot');
+        const label = document.getElementById('syncLabel');
+        const pill = document.getElementById('syncStatusPill');
+
+        if (!hasUrl) {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          label.textContent = 'Local Only';
+          pill.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200';
+          pill.textContent = 'Local Only';
+        } else if (pending > 0) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+          label.textContent = `${pending} Pending`;
+          pill.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+          pill.textContent = `${pending} Pending Sync`;
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          label.textContent = 'Synced';
+          pill.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+          pill.textContent = 'Connected & Synced';
+        }
+      }
+
+      function renderInsights() {
+        const list = state.entries;
+        const total = list.length;
+        const totalMins = list.reduce((acc, e) => acc + (Number(e.duration) || 0), 0);
+        const moods = list.map(e => Number(e.mood)).filter(n => n > 0);
+        const energies = list.map(e => Number(e.energy)).filter(n => n > 0);
+        const avgMood = moods.length ? (moods.reduce((a, b) => a + b, 0) / moods.length).toFixed(1) : '—';
+        const avgEnergy = energies.length ? (energies.reduce((a, b) => a + b, 0) / energies.length).toFixed(1) : '—';
+
+        document.getElementById('kpiTotal').textContent = total;
+        document.getElementById('kpiHours').textContent = `${(totalMins / 60).toFixed(1)}h`;
+        document.getElementById('kpiMood').textContent = avgMood === '—' ? '—' : `${avgMood}/5`;
+        document.getElementById('kpiEnergy').textContent = avgEnergy === '—' ? '—' : `${avgEnergy}/5`;
+
+        if (typeof Chart === 'undefined') return;
+
+        // 7-day trend
+        const labels = [];
+        const counts = [];
+        const avgMoods = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const pad = n => String(n).padStart(2, '0');
+          const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+          labels.push(iso.slice(5));
+          const dayItems = list.filter(e => e.date === iso);
+          counts.push(dayItems.length);
+          const dm = dayItems.map(e => Number(e.mood)).filter(n => n > 0);
+          avgMoods.push(dm.length ? Number((dm.reduce((a, b) => a + b, 0) / dm.length).toFixed(2)) : null);
+        }
+
+        const trendCtx = document.getElementById('trendChart').getContext('2d');
+        if (trendChartInstance) trendChartInstance.destroy();
+        trendChartInstance = new Chart(trendCtx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Entries',
+                data: counts,
+                backgroundColor: 'rgba(15, 118, 110, 0.25)',
+                borderColor: '#0f766e',
+                borderWidth: 1,
+                borderRadius: 6,
+                yAxisID: 'y'
+              },
+              {
+                label: 'Avg Mood (1–5)',
+                data: avgMoods,
+                type: 'line',
+                borderColor: '#0ea5e9',
+                backgroundColor: '#0ea5e9',
+                tension: 0.35,
+                spanGaps: true,
+                yAxisID: 'y1'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, ticks: { stepSize: 1 } },
+              y1: { beginAtZero: true, max: 5, position: 'right', grid: { drawOnChartArea: false } }
+            }
+          }
+        });
+
+        // Category doughnut
+        const catMap = {};
+        list.forEach(e => {
+          const c = e.category || 'Other';
+          catMap[c] = (catMap[c] || 0) + 1;
+        });
+        const catLabels = Object.keys(catMap);
+        const catValues = Object.values(catMap);
+        const palette = ['#0f766e', '#0ea5e9', '#6366f1', '#f59e0b', '#10b981', '#ec4899', '#64748b', '#8b5cf6'];
+
+        const catCtx = document.getElementById('categoryChart').getContext('2d');
+        if (categoryChartInstance) categoryChartInstance.destroy();
+        categoryChartInstance = new Chart(catCtx, {
+          type: 'doughnut',
+          data: {
+            labels: catLabels.length ? catLabels : ['No Data'],
+            datasets: [{
+              data: catValues.length ? catValues : [1],
+              backgroundColor: catValues.length ? palette.slice(0, catLabels.length) : ['#e2e8f0'],
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+      }
+
+      function renderAll() {
+        renderCategoryPills();
+        renderRecentAndHistory();
+        renderSyncUI();
+        if (state.activeTab === 'insights') renderInsights();
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${tab}`));
+        if (tab === 'insights') renderInsights();
+      }
+
+      async function pushPendingToSheet() {
+        const url = (state.config.scriptUrl || '').trim();
+        if (!url) {
+          switchTab('sync');
+          showToast('Add your Apps Script Web App URL first', 'error');
+          return;
+        }
+        const pending = state.entries.filter(e => e.syncStatus !== 'Synced');
+        if (pending.length === 0) {
+          showToast('All entries are already synced', 'success');
+          return;
+        }
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'upsert',
+              token: state.config.token || '',
+              entries: pending
+            })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Sync rejected');
+          const syncedSet = new Set(data.syncedIds || []);
+          state.entries = state.entries.map(e => syncedSet.has(e.id) ? { ...e, syncStatus: 'Synced' } : e);
+          state.config.lastSync = new Date().toISOString();
+          saveEntries();
+          saveConfig();
+          renderAll();
+          showToast(`Synced ${syncedSet.size} entries to Google Sheets`, 'success');
+        } catch (err) {
+          showToast('Sync failed: check URL, deployment access, or connection', 'error');
+        }
+      }
+
+      async function pullFromSheet() {
+        const url = (state.config.scriptUrl || '').trim();
+        if (!url) {
+          showToast('Add your Apps Script Web App URL first', 'error');
+          return;
+        }
+        try {
+          const sep = url.includes('?') ? '&' : '?';
+          const reqUrl = state.config.token ? `${url}${sep}token=${encodeURIComponent(state.config.token)}` : url;
+          const res = await fetch(reqUrl);
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Pull failed');
+          const remoteRows = Array.isArray(data.rows) ? data.rows : [];
+          const byId = new Map(state.entries.map(e => [e.id, e]));
+          remoteRows.forEach(r => {
+            if (r.id) {
+              const existing = byId.get(r.id);
+              if (!existing || (existing.syncStatus === 'Synced')) {
+                byId.set(r.id, { ...r, syncStatus: 'Synced' });
+              }
+            }
+          });
+          state.entries = Array.from(byId.values());
+          state.config.lastSync = new Date().toISOString();
+          saveEntries();
+          saveConfig();
+          renderAll();
+          showToast(`Pulled ${remoteRows.length} entries from Google Sheets`, 'success');
+        } catch (err) {
+          showToast('Pull failed: check URL, deployment access, or connection', 'error');
+        }
+      }
+
+      function exportCsv() {
+        const headers = ['ID', 'Date', 'Time', 'Category', 'Mood', 'Energy', 'Title', 'Notes', 'Tags', 'Duration_Min', 'Updated_At', 'Sync_Status'];
+        const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [headers.join(',')];
+        sortEntriesDesc(state.entries).forEach(e => {
+          lines.push([e.id, e.date, e.time, e.category, e.mood, e.energy, e.title, e.notes, e.tags, e.duration, e.updatedAt, e.syncStatus].map(csvCell).join(','));
+        });
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `personal_logs_${todayISO()}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('CSV exported', 'success');
+      }
+
+      function exportJson() {
+        const blob = new Blob([JSON.stringify(state.entries, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `personal_logs_backup_${todayISO()}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('JSON backup exported', 'success');
+      }
+
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (e) {
+          showToast('Copy failed — select code manually', 'error');
+        }
+        ta.remove();
+      }
+
+      // Wire events
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.getElementById('viewAllBtn').addEventListener('click', () => switchTab('history'));
+      document.getElementById('headerSyncBtn').addEventListener('click', () => switchTab('sync'));
+      document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
+      document.getElementById('resetFormBtn').addEventListener('click', resetForm);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+      document.getElementById('printHistoryBtn').addEventListener('click', () => window.print());
+
+      document.getElementById('filterSearch').addEventListener('input', renderRecentAndHistory);
+      document.getElementById('filterCategory').addEventListener('change', renderRecentAndHistory);
+      document.getElementById('filterSync').addEventListener('change', renderRecentAndHistory);
+
+      document.getElementById('entryCategoryCustom').addEventListener('input', e => {
+        if (e.target.value.trim()) {
+          state.selectedCategory = '';
+          renderCategoryPills();
+        }
+      });
+
+      document.getElementById('logForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const customCat = document.getElementById('entryCategoryCustom').value.trim();
+        const category = customCat || state.selectedCategory || 'Other';
+        const title = document.getElementById('entryTitle').value.trim();
+        if (!title) return;
+
+        const editId = document.getElementById('editId').value;
+        const existing = editId ? state.entries.find(item => item.id === editId) : null;
+        const lockedDate = existing ? existing.date : todayISO();
+        const lockedTime = existing ? existing.time : nowTimeHM();
+        const entry = {
+          id: editId || uid(),
+          date: lockedDate,
+          time: lockedTime,
+          category,
+          mood: state.selectedMood,
+          energy: state.selectedEnergy,
+          title,
+          notes: document.getElementById('entryNotes').value.trim(),
+          tags: document.getElementById('entryTags').value.trim(),
+          duration: Number(document.getElementById('entryDuration').value) || 0,
+          updatedAt: new Date().toISOString(),
+          syncStatus: 'Pending'
+        };
+
+        if (editId) {
+          state.entries = state.entries.map(item => item.id === editId ? entry : item);
+          showToast('Entry updated (pending sync)', 'success');
+        } else {
+          state.entries.unshift(entry);
+          showToast('Entry saved locally', 'success');
+        }
+
+        saveEntries();
+        resetForm();
+        renderAll();
+      });
+
+      document.getElementById('saveSyncConfigBtn').addEventListener('click', () => {
+        state.config.scriptUrl = document.getElementById('scriptUrlInput').value.trim();
+        state.config.token = document.getElementById('syncTokenInput').value.trim();
+        saveConfig();
+        renderSyncUI();
+        showToast('Sync settings saved', 'success');
+      });
+
+      document.getElementById('pushSyncBtn').addEventListener('click', pushPendingToSheet);
+      document.getElementById('pullSyncBtn').addEventListener('click', pullFromSheet);
+      document.getElementById('copyScriptBtn').addEventListener('click', () => {
+        copyText(document.getElementById('appsScriptCode').textContent, 'Apps Script code copied');
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const arr = JSON.parse(ev.target.result);
+            if (!Array.isArray(arr)) throw new Error('Invalid JSON');
+            const map = new Map(state.entries.map(x => [x.id, x]));
+            arr.forEach(item => { if (item && item.id && item.title) map.set(item.id, item); });
+            state.entries = Array.from(map.values());
+            saveEntries();
+            renderAll();
+            showToast(`Imported ${arr.length} entries`, 'success');
+          } catch (err) {
+            showToast('Invalid JSON backup file', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        openConfirm('Clear All Local Entries', 'This removes all entries stored in this browser. Export a backup first if needed.', () => {
+          state.entries = [];
+          saveEntries();
+          renderAll();
+          showToast('Local data cleared', 'info');
+        });
+      });
+
+      document.getElementById('modalCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+        const fn = modalCallback;
+        closeConfirm();
+        if (fn) fn();
+      });
+
+      // Init
+      bindRatingGroup('moodGroup', 'selectedMood');
+      bindRatingGroup('energyGroup', 'selectedEnergy');
+      seedSamplesIfEmpty();
+      resetForm();
+      startLiveClock();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
